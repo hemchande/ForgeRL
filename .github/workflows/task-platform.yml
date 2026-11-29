@@ -1,0 +1,26 @@
+name: Task platform smoke test
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install -r requirements.runtime.txt
+      - run: python -m unittest discover -s tests -p test_task_runtime.py -v
+      - run: docker build -f Dockerfile.worker -t forgerl-worker:ci .
+      - run: |
+          docker run -d --name api -p 127.0.0.1:8080:8080 -e FORGERL_TASKS=normalize forgerl-worker:ci
+          for i in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:8080/health; then break; fi
+            sleep 1
+          done
+          curl -fsS http://127.0.0.1:8080/tasks | python -c 'import json,sys; assert json.load(sys.stdin)==["normalize"]'
+      - if: always()
+        run: docker logs api || true

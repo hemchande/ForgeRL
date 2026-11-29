@@ -37,3 +37,12 @@ For Kubernetes, push the world image to a registry, apply infra/network-policy.y
 
 ## Limitations
 Docker, Kubernetes, Temporal and live inference require integration testing. Containers are not hardened adversarial sandboxes; use dedicated disposable workers without production credentials. Verification is not robust to reward hacking. Patches are hash-checked full-file replacements. Temporal retries restart episodes; orphan reconciliation, durable external artifact storage, token-level training integration and load testing remain future work. No proprietary code or data is used.
+
+## Task execution platform
+- [Runtime architecture and HTTP quickstart](docs/PLATFORM.md)
+- [RabbitMQ and scheduled submission](docs/BINDINGS.md)
+- [Declarative binding design](infra/task-bindings.example.yaml)
+- [Interview walkthrough](docs/INTERVIEW.md)
+- [Harness evolution](docs/EVOLUTION.md) and [research experiments](docs/RESEARCH.md)
+
+Verified historical Docker smoke tests use deterministic mock inference. The real-model benchmark failed during benchmark execution; no model improvement is established. The new task platform is not a production Kubernetes deployment.
