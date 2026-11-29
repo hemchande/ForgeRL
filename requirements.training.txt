@@ -1,0 +1,4 @@
+torch>=2.4
+transformers>=4.48,<5
+datasets>=3,<5
+accelerate>=1,<2
