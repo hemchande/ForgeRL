@@ -1,0 +1,9 @@
+FROM python:3.12-slim
+WORKDIR /app
+COPY requirements.runtime.txt .
+RUN pip install --no-cache-dir -r requirements.runtime.txt
+COPY forge.py .
+COPY forgerl ./forgerl
+RUN useradd -u 10001 -m worker && mkdir /app/artifacts && chown worker /app/artifacts
+USER 10001
+CMD ["uvicorn","forgerl.task_api:app","--host","0.0.0.0","--port","8080"]
