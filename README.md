@@ -46,3 +46,9 @@ Docker, Kubernetes, Temporal and live inference require integration testing. Con
 - [Harness evolution](docs/EVOLUTION.md) and [research experiments](docs/RESEARCH.md)
 
 Verified historical Docker smoke tests use deterministic mock inference. The real-model benchmark failed during benchmark execution; no model improvement is established. The new task platform is not a production Kubernetes deployment.
+
+## Controlled optimization lanes
+- [Fixed-goal repository benchmarks](docs/REPOSITORY_BENCHMARK.md)
+- [Reward-filtered model post-training](docs/POSTTRAIN.md)
+- [Paired checkpoint evaluation](docs/CHECKPOINT_EVAL.md)
+- [Interactive harness repair](docs/TWO_LANES.md)
