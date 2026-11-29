@@ -1,0 +1,29 @@
+# Illustrative custom schema, not a Kubernetes manifest.
+# Queue and HTTP entrypoints exist; automatic translation is not implemented.
+workers:
+  - name: api
+    image: forgerl-worker:v1
+    tasks: [normalize]
+    bindings:
+      - type: http
+        port: 8080
+  - name: rollout
+    image: forgerl-worker:v1
+    tasks: [rollout]
+    bindings:
+      - type: queue
+        queue: rollout-tasks
+  - name: normalization
+    image: forgerl-worker:v1
+    tasks: [normalize]
+    bindings:
+      - type: queue
+        queue: normalization-tasks
+  - name: scheduled-smoke
+    image: forgerl-worker:v1
+    bindings:
+      - type: cron
+        schedule: "0 */6 * * *"
+        publish:
+          queue: rollout-tasks
+          payload: {task_id: divide, model: mock}
