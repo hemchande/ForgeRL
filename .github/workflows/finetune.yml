@@ -1,0 +1,26 @@
+name: Actual coding LoRA before and after
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/finetune.yml','forgerl/finetune_smoke.py']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  train:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install torch --index-url https://download.pytorch.org/whl/cpu
+      - run: pip install 'transformers>=4.48,<4.52' 'datasets>=3,<4' 'peft>=0.14,<0.16'
+      - run: docker pull python:3.11-slim
+      - run: python -m forgerl.finetune_smoke
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: finetune-results
+          path: finetune-results/
