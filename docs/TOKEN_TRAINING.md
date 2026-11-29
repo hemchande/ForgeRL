@@ -1,0 +1,3 @@
+# Token-level GRPO prototype
+generate_action captures sampled IDs and behavior log probabilities. score uses exact IDs rather than retokenizing decoded text. update performs one optimizer step for a fixed-objective group. Caller must ensure consistent behavior checkpoint, frozen distinct reference, compatible generation settings and verified rewards. Not wired into repository rollout or iterative training CLI; no GPU run verified. Generation processors inherited from model config may affect behavior probabilities and must be audited.
+SWE-smith ingestion is schema-gated; dataset schema and verifier remain unverified. Report utility records provenance and hashes artifacts, not fabricated metrics.
