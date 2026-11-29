@@ -16,7 +16,11 @@ async def rollout(task, program, model, sample):
             context,allowed,use_cache=await program.hooks(messages,{'step':step,'goal':task['goal'],'constraint':'preserve exact solve(xs) signature'})
             context=context+[{'role':'user','content':'Allowed actions: '+', '.join(allowed)}]
             tick=time.perf_counter()
-            action,usage=await chat(model,context); tokens+=usage.get('total_tokens',0)
+            try:
+                action,usage=await chat(model,context); tokens+=usage.get('total_tokens',0) or 0
+            except (ValueError,TypeError,KeyError):
+                action={'tool':'invalid'}
+            if not isinstance(action,dict): action={'tool':'invalid'}
             tool=action.get('tool'); executed=False
             if tool not in allowed: obs={'error':'disallowed action'}
             elif tool=='read':
@@ -28,12 +32,13 @@ async def rollout(task, program, model, sample):
             elif tool=='patch':
                 r=await world.read()
                 if r['exit']: raise RuntimeError('read failed')
-                if digest(r['stdout'])!=action.get('before'): obs={'error':'stale patch'}
+                if digest(r['stdout'])!=action.get('before') or not isinstance(action.get('text'),str): obs={'error':'stale patch'}
                 else:
                     r=await world.write(action.get('text')); cache=None; executed=True; obs={'applied':r['exit']==0}
-            elif tool=='execute':
+            elif tool=='execute' and isinstance(action.get('code'),str):
                 obs=await world.execute(action['code']); cache=None; executed=True
-            else: obs={}
+            elif tool=='finish': obs={}
+            else: obs={'error':'invalid action'}
             events.append(dict(action=action,observation=obs,context=context,executed=executed,elapsed_ms=(time.perf_counter()-tick)*1000))
             messages.extend([{'role':'assistant','content':json.dumps(action)},{'role':'user','content':json.dumps(obs)}])
             if tool=='finish': break

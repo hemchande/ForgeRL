@@ -2,7 +2,7 @@ name: Real model harness benchmark
 on:
   push:
     branches: [main]
-    paths: ['.github/workflows/real-model.yml']
+    paths: ['.github/workflows/real-model.yml', 'forgerl/evolution.py', 'forgerl/source_experiment.py']
   workflow_dispatch:
     inputs:
       model:

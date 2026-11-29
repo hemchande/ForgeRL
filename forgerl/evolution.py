@@ -34,7 +34,7 @@ async def chat(model,messages):
     def call():
         headers={'Content-Type':'application/json'}
         if os.getenv('MODEL_API_KEY'): headers['Authorization']='Bearer '+os.environ['MODEL_API_KEY']
-        body=json.dumps(dict(model=model,messages=messages,temperature=0,max_tokens=1024)).encode()
+        body=json.dumps(dict(model=model,messages=messages,temperature=0,max_tokens=1024,response_format={'type':'json_object'})).encode()
         with urllib.request.urlopen(urllib.request.Request(os.environ['MODEL_URL'],body,headers),timeout=90) as r:
             response=json.load(r)
         return json.loads(response['choices'][0]['message']['content']),response.get('usage',{})
