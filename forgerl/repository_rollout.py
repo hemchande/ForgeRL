@@ -55,7 +55,8 @@ async def episode(task,image,model,sample,max_steps=20, *, harness="forgerl", cl
             version=await command("docker","exec",name,"claude","--version")
             if version["exit"]: raise RuntimeError("Claude Code CLI missing")
             cli_version=version["stdout"].strip()
-            raw=await command("docker","exec","-w","/testbed","-e","ANTHROPIC_BASE_URL="+claude_gateway,
+            raw=await command("docker","exec","-w","/testbed","-e","ANTHROPIC_BASE_URL="+claude_gateway,"-e","ANTHROPIC_AUTH_TOKEN=forgerl-local-relay",
+                              "-e","DISABLE_TELEMETRY=1","-e","DISABLE_ERROR_REPORTING=1","-e","CLAUDE_CODE_MAX_OUTPUT_TOKENS=8192",
                               name,*cli_args(model,max_steps,budget,prompt),timeout=1800,limit=16_000_000)
             if raw["truncated"]: raise RuntimeError("Claude trace truncated")
             claude_data=parse_stream(raw["stdout"])

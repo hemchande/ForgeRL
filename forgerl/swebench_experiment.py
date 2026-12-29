@@ -27,6 +27,9 @@ def verification(row, report, private_task=None, detail=None):
     for key in ("error_ids","infra_failure_ids","infrastructure_failure_ids","ambiguous_failure_ids"):
         bad.update(report.get(key, []))
     status = "missing" if iid not in completed or iid in bad else ("passed" if iid in resolved else "failed")
+    if (iid in report.get("empty_patch_ids", []) and row.get("termination") in {"finish","step_limit"}
+            and row.get("model_patch")=="" and iid not in bad):
+        status="failed"  # official empty prediction, not an infrastructure failure
     result = {"status": status, "report_sha256": digest(report)}
     if status=="missing" or private_task is None or detail is None: return result
     if private_task["instance_id"] != iid: raise ValueError("task mismatch")
