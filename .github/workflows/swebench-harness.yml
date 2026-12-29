@@ -1,0 +1,135 @@
+name: SWE-bench harness comparison
+
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/swebench-harness.yml'
+      - 'forgerl/**'
+      - 'infra/Dockerfile.*'
+      - 'tests/**'
+      - 'scripts/run-swebench-arm.sh'
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: Prepare only (no API calls) or paid harness comparison
+        type: choice
+        options: [prepare, compare]
+        default: prepare
+      dataset_revision:
+        description: Pinned SWE-bench Lite dataset commit
+        type: string
+        required: true
+        default: b0dde1093fe417d83b7184254edf8199c1f0dff5
+      claude_version:
+        description: Exact @anthropic-ai/claude-code npm release (x.y.z)
+        type: string
+        required: true
+        default: '2.1.257'
+      model:
+        description: Exact Claude API model ID (no alias/fallback)
+        type: string
+        required: true
+      tasks:
+        description: Pilot tasks (1-2)
+        type: number
+        default: 2
+      samples:
+        description: Samples per task and harness (1-2)
+        type: number
+        default: 1
+      steps:
+        description: Maximum ForgeRL actions / Claude turns (1-20)
+        type: number
+        default: 12
+
+permissions:
+  contents: read
+
+concurrency:
+  group: swebench-harness-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  docker-smoke:
+    # Unprivileged, no paid inference, no secrets, including on PRs.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Check Docker and build synthetic test world
+        run: |
+          docker info --format '{{.ServerVersion}}'
+          docker build -f Dockerfile.world -t forgerl-world:local .
+      - name: Unit and Docker sandbox tests (not SWE-bench results)
+        env:
+          FORGERL_DOCKER_INTEGRATION: '1'
+        run: python -m unittest discover -s tests -v
+
+  compare:
+    if: github.event_name == 'workflow_dispatch'
+    needs: docker-smoke
+    # Ephemeral GitHub-hosted runner, not a persistent self-hosted machine.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    env:
+      MODE: ${{ inputs.mode }}
+      DATASET_REVISION: ${{ inputs.dataset_revision }}
+      CLAUDE_VERSION: ${{ inputs.claude_version }}
+      MODEL: ${{ inputs.model }}
+      TASKS: ${{ inputs.tasks }}
+      SAMPLES: ${{ inputs.samples }}
+      STEPS: ${{ inputs.steps }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install pinned verifier
+        run: python -m pip install 'swebench==4.1.0' 'datasets==3.6.0'
+      - name: Provision and audit pinned task images
+        run: |
+          python -m forgerl.ci_swebench prepare --dataset-revision "$DATASET_REVISION" \
+            --claude-version "$CLAUDE_VERSION" --model "$MODEL" --tasks "$TASKS" \
+            --samples "$SAMPLES" --steps "$STEPS"
+      - name: Build isolated model gateway
+        if: inputs.mode == 'compare'
+        run: |
+          context="$(mktemp -d)"
+          cp infra/Dockerfile.gateway "$context/Dockerfile"
+          cp forgerl/model_gateway.py "$context/model_gateway.py"
+          docker build -t forgerl-ci-gateway:local "$context"
+          rm -rf "$context"
+      - name: ForgeRL real model rollouts
+        if: inputs.mode == 'compare'
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+        run: bash scripts/run-swebench-arm.sh forgerl
+      - name: Claude Code real model rollouts
+        if: inputs.mode == 'compare'
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+        run: bash scripts/run-swebench-arm.sh claude_code
+      - name: Official verification and reward comparison
+        if: inputs.mode == 'compare'
+        # No model key in grading environment. Logs and gold metadata stay private.
+        run: |
+          python -m forgerl.ci_swebench grade --dataset-revision "$DATASET_REVISION" \
+            --claude-version "$CLAUDE_VERSION" --model "$MODEL" --tasks "$TASKS" \
+            --samples "$SAMPLES" --steps "$STEPS" >run/private/verification.log 2>&1
+      - name: Upload sanitized summaries only
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: swebench-harness-summary
+          path: |
+            run/public/manifest.json
+            run/public/summary.json
+          if-no-files-found: warn
+          retention-days: 7

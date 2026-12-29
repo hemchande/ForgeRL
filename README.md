@@ -52,3 +52,6 @@ Verified historical Docker smoke tests use deterministic mock inference. The rea
 - [Reward-filtered model post-training](docs/POSTTRAIN.md)
 - [Paired checkpoint evaluation](docs/CHECKPOINT_EVAL.md)
 - [Interactive harness repair](docs/TWO_LANES.md)
+
+## Coding-agent reward and harness comparison
+- [SWE-bench reward profiles and Claude Code comparison](docs/CODE_REWARD_EXPERIMENT.md)
