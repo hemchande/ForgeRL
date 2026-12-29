@@ -6,14 +6,19 @@ class ChatPolicy:
         self.model=model
         self.endpoint=endpoint or os.getenv('MODEL_URL','http://localhost:8000/v1/chat/completions')
     async def act(self, messages):
+        action, content, logprobs, _ = await self.act_with_metadata(messages)
+        return action, content, logprobs
+
+    async def act_with_metadata(self, messages, *, request_logprobs=True):
         def call():
-            body=json.dumps({'model':self.model,'messages':messages,'temperature':0.7,'max_tokens':1024,'logprobs':True}).encode()
+            body=json.dumps({'model':self.model,'messages':messages,'temperature':0.7,'max_tokens':1024,'logprobs':request_logprobs}).encode()
             headers={'Content-Type':'application/json'}
             if os.getenv('MODEL_API_KEY'): headers['Authorization']='Bearer '+os.environ['MODEL_API_KEY']
             with urllib.request.urlopen(urllib.request.Request(self.endpoint,body,headers),timeout=90) as response:
-                choice=json.load(response)['choices'][0]
+                payload=json.load(response)
+                choice=payload['choices'][0]
             content=choice['message']['content']
             try: action=json.loads(content)
             except (ValueError,TypeError): action={'tool':'invalid'}
-            return action,content,choice.get('logprobs')
+            return action,content,choice.get('logprobs'),payload.get('usage', {})
         return await asyncio.to_thread(call)
